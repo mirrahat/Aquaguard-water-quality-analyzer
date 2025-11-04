@@ -148,15 +148,22 @@ st.markdown(custom_css, unsafe_allow_html=True)
 # ==================== LOAD MODEL ====================
 @st.cache_resource
 def load_model():
-    """Load the trained model and preprocessor"""
+    """Load the trained models (Random Forest & Decision Tree) and preprocessor"""
     try:
         model_data = jb.load("water_potability_predictor.joblib")
-        return model_data['model'], model_data['scaler'], model_data['input_cols']
+        # Load both models if available, fallback to single model for compatibility
+        rf_model = model_data.get('model')
+        dt_model = model_data.get('model_dt', None)
+        scaler = model_data['scaler']
+        input_cols = model_data['input_cols']
+        model_comparison = model_data.get('model_comparison', None)
+        
+        return rf_model, dt_model, scaler, input_cols, model_comparison
     except Exception as e:
         st.error(f"Error loading model: {e}")
-        return None, None, None
+        return None, None, None, None, None
 
-model, scaler, input_cols = load_model()
+rf_model, dt_model, scaler, input_cols, model_comparison = load_model()
 
 # ==================== HELPER FUNCTIONS ====================
 def calculate_water_quality_score(params):
@@ -361,9 +368,16 @@ else:
             input_scaled = input_df.copy()
             input_scaled[input_cols] = scaler.transform(input_scaled[input_cols])
             
-            # Get prediction and probability
-            prediction = model.predict(input_scaled[input_cols])[0]
-            prediction_proba = model.predict_proba(input_scaled[input_cols])[0]
+            # Get predictions from Random Forest (primary model)
+            prediction = rf_model.predict(input_scaled[input_cols])[0]
+            prediction_proba = rf_model.predict_proba(input_scaled[input_cols])[0]
+            
+            # Get predictions from Decision Tree (if available) for comparison
+            dt_prediction = None
+            dt_prediction_proba = None
+            if dt_model is not None:
+                dt_prediction = dt_model.predict(input_scaled[input_cols])[0]
+                dt_prediction_proba = dt_model.predict_proba(input_scaled[input_cols])[0]
             
             # Calculate quality score
             quality_score = calculate_water_quality_score(input_params)
@@ -485,6 +499,70 @@ else:
                 st.markdown(rec)
             
             st.markdown("---")
+            
+            # Model Comparison Section (if Decision Tree is available)
+            if dt_model is not None and dt_prediction is not None:
+                st.markdown("### 🤖 Model Comparison: Random Forest vs Decision Tree")
+                st.markdown("*Comparing predictions from two different machine learning algorithms*")
+                
+                comp_col1, comp_col2, comp_col3 = st.columns(3)
+                
+                with comp_col1:
+                    st.markdown("#### Random Forest (Primary)")
+                    rf_status = "POTABLE ✓" if prediction == 1 else "NOT POTABLE ✗"
+                    rf_conf = max(prediction_proba) * 100
+                    st.markdown(f"""
+                    <div class='custom-card' style='background: {'rgba(107,207,127,0.2)' if prediction == 1 else 'rgba(255,107,107,0.2)'}'>
+                        <h3>{rf_status}</h3>
+                        <p><strong>Confidence:</strong> {rf_conf:.1f}%</p>
+                        <p><small>Ensemble of 100 decision trees</small></p>
+                    </div>
+                    """, unsafe_allow_html=True)
+                
+                with comp_col2:
+                    st.markdown("#### Decision Tree")
+                    dt_status = "POTABLE ✓" if dt_prediction == 1 else "NOT POTABLE ✗"
+                    dt_conf = max(dt_prediction_proba) * 100
+                    st.markdown(f"""
+                    <div class='custom-card' style='background: {'rgba(107,207,127,0.2)' if dt_prediction == 1 else 'rgba(255,107,107,0.2)'}'>
+                        <h3>{dt_status}</h3>
+                        <p><strong>Confidence:</strong> {dt_conf:.1f}%</p>
+                        <p><small>Single decision tree classifier</small></p>
+                    </div>
+                    """, unsafe_allow_html=True)
+                
+                with comp_col3:
+                    st.markdown("#### Agreement")
+                    models_agree = prediction == dt_prediction
+                    agreement_icon = "✓ AGREE" if models_agree else "✗ DISAGREE"
+                    agreement_color = "rgba(107,207,127,0.2)" if models_agree else "rgba(255,193,61,0.2)"
+                    conf_diff = abs(rf_conf - dt_conf)
+                    
+                    st.markdown(f"""
+                    <div class='custom-card' style='background: {agreement_color}'>
+                        <h3>{agreement_icon}</h3>
+                        <p><strong>Confidence Diff:</strong> {conf_diff:.1f}%</p>
+                        <p><small>{'Both models concur' if models_agree else 'Models differ'}</small></p>
+                    </div>
+                    """, unsafe_allow_html=True)
+                
+                # Show model accuracies if available
+                if model_comparison is not None:
+                    st.markdown("#### Model Performance Comparison")
+                    perf_col1, perf_col2 = st.columns(2)
+                    
+                    with perf_col1:
+                        rf_acc = model_comparison['random_forest']['test_acc'] * 100
+                        st.metric("Random Forest Validation Accuracy", f"{rf_acc:.2f}%", 
+                                 delta="Primary Model", delta_color="normal")
+                    
+                    with perf_col2:
+                        dt_acc = model_comparison['decision_tree']['test_acc'] * 100
+                        diff = rf_acc - dt_acc
+                        st.metric("Decision Tree Validation Accuracy", f"{dt_acc:.2f}%",
+                                 delta=f"{diff:+.2f}% vs RF", delta_color="normal" if diff >= 0 else "inverse")
+                
+                st.markdown("---")
     
     # Sample Data Display
     st.markdown("## Your Input Parameters")
@@ -786,8 +864,8 @@ with tool_tab2:
             sc_scaled = sc_df.copy()
             sc_scaled[input_cols] = scaler.transform(sc_scaled[input_cols])
             
-            sc_pred = model.predict(sc_scaled[input_cols])[0]
-            sc_proba = model.predict_proba(sc_scaled[input_cols])[0]
+            sc_pred = rf_model.predict(sc_scaled[input_cols])[0]
+            sc_proba = rf_model.predict_proba(sc_scaled[input_cols])[0]
             sc_score = calculate_water_quality_score(scenario['params'])
             
             comparison_results.append({

@@ -14,10 +14,14 @@ AquaGuard is an advanced machine learning-powered water quality assessment syste
 
 ### ⚡ Core Features
 
-- **Smart Prediction Engine**: Advanced ML model with confidence scoring
+- **Dual Model Prediction**: Compare Random Forest and Decision Tree predictions side-by-side
+- **Smart Prediction Engine**: Advanced ML models with confidence scoring
+- **Model Performance Metrics**: Real-time display of validation accuracy for both models
 - **Quality Score Calculator**: Composite scoring system (0-100) for overall water quality
 - **Parameter Health Check**: Individual assessment of all water quality metrics
 - **Risk Classification**: Automated risk level determination
+- **Correlation Analysis**: Interactive heatmap showing parameter relationships
+- **Feature Importance**: Visual comparison of feature importance across models
 - **Treatment Recommendations**: Personalized suggestions for water treatment
 - **Batch Analysis**: Compare multiple water samples simultaneously
 - **Interactive Dashboards**: Real-time visualization with Plotly and Seaborn
@@ -42,7 +46,7 @@ AquaGuard is an advanced machine learning-powered water quality assessment syste
 
 - **Frontend**: Streamlit (Interactive Web Framework)
 - **Data Processing**: Pandas, NumPy
-- **Machine Learning**: Scikit-learn (Decision Tree Classifier)
+- **Machine Learning**: Scikit-learn (Random Forest & Decision Tree Classifiers)
 - **Visualization**: Plotly, Seaborn, Matplotlib
 - **Model Persistence**: Joblib
 - **Styling**: Custom CSS with Gradient Themes
